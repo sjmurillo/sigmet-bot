@@ -11,7 +11,7 @@ STATE_FILE = "enviados.json"
 
 AWC_HOST = "https://aviationweather.gov"
 API_URL = AWC_HOST + "/api/data/isigmet?format=json"
-TG_HOST = "https://telegram.org"
+TG_HOST = "https://" + "api.telegram.org"
 
 def cargar_enviados():
     if os.path.exists(STATE_FILE):
