@@ -14,13 +14,13 @@ API_URL = "https://aviationweather.gov"
 
 def cargar_enviados():
     if os.path.exists(STATE_FILE):
-        with open(STATE_FILE, "r") as f:
+        with open(STATE_FILE, "r", encoding="utf-8") as f:
             return set(json.load(f))
     return set()
 
 def guardar_enviados(enviados):
-    with open(STATE_FILE, "w") as f:
-        json.dump(list(enviados), f)
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(list(enviados), f, indent=2)
 
 def enviar_telegram(texto):
     url = f"https://telegram.org{TOKEN}/sendMessage"
@@ -33,10 +33,21 @@ def enviar_telegram(texto):
     urllib.request.urlopen(req)
 
 def main():
-    req = urllib.request.Request(API_URL, headers={"User-Agent": "Mozilla/5.0"})
+    req = urllib.request.Request(
+        API_URL,
+        headers={"User-Agent": "SIGMET-Argentina-Monitor/1.0"}
+    )
     with urllib.request.urlopen(req) as response:
-        sigmets = json.loads(response.read().decode("utf-8"))
+        if response.status == 204:
+            print("No hay SIGMETs activos en este momento.")
+            return
+        contenido = response.read().decode("utf-8").strip()
 
+    if not contenido:
+        print("Respuesta vacía de la API.")
+        return
+
+    sigmets = json.loads(contenido)
     enviados = cargar_enviados()
     nuevos_enviados = set(enviados)
     hubo_cambios = False
@@ -46,10 +57,11 @@ def main():
         fir_id = s.get("firId", "")
         
         # Verifica si pertenece a alguna FIR de Argentina
-        es_argentina = (fir_id in FIR_ARGENTINA) or any(f" {fir} " in f" {raw_text} " for fir in FIR_ARGENTINA)
+        es_argentina = (fir_id in FIR_ARGENTINA) or any(
+            f" {fir} " in f" {raw_text} " for fir in FIR_ARGENTINA
+        )
         
         if es_argentina:
-            # Identificador único del mensaje
             uid = f"{s.get('icaoId')}_{s.get('validTimeFrom')}_{raw_text[:30]}"
             
             if uid not in enviados:
