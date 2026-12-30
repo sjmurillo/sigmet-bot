@@ -3,15 +3,12 @@ import json
 import urllib.request
 import urllib.parse
 
-# Configuración desde GitHub Secrets
-TOKEN = os.environ["TELEGRAM_TOKEN"]
-CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
+TOKEN = os.environ["TELEGRAM_TOKEN"].strip()
+CHAT_ID = os.environ["TELEGRAM_CHAT_ID"].strip()
 
-# Las 5 FIR de Argentina
 FIR_ARGENTINA = ("SAEF", "SACF", "SAMF", "SARR", "SAVF")
 STATE_FILE = "enviados.json"
 
-# Construcción segura de endpoints para evitar recortes
 AWC_HOST = "https://aviationweather.gov"
 API_URL = AWC_HOST + "/api/data/isigmet?format=json"
 TG_HOST = "https://telegram.org"
@@ -34,7 +31,8 @@ def enviar_telegram(texto):
         "parse_mode": "HTML"
     }).encode("utf-8")
     req = urllib.request.Request(url, data=data)
-    urllib.request.urlopen(req)
+    with urllib.request.urlopen(req) as resp:
+        print("Respuesta Telegram:", resp.status)
 
 def main():
     req = urllib.request.Request(
@@ -43,36 +41,41 @@ def main():
     )
     with urllib.request.urlopen(req) as response:
         if response.status == 204:
-            print("No hay SIGMETs activos en este momento.")
+            print("HTTP 204: No hay SIGMETs activos.")
             return
         contenido = response.read().decode("utf-8").strip()
 
     if not contenido:
-        print("Respuesta vacía de la API.")
+        print("Respuesta vacía.")
         return
 
     sigmets = json.loads(contenido)
+    print(f"Total SIGMETs globales recibidos: {len(sigmets)}")
+
     enviados = cargar_enviados()
     nuevos_enviados = set(enviados)
     hubo_cambios = False
+    encontrados_ar = 0
 
     for s in sigmets:
-        raw_text = s.get("rawSigmet", "")
-        fir_id = s.get("firId", "")
-        
-        # Verifica si pertenece a alguna FIR de Argentina
-        es_argentina = (fir_id in FIR_ARGENTINA) or any(
-            f" {fir} " in f" {raw_text} " for fir in FIR_ARGENTINA
-        )
-        
-        if es_argentina:
-            uid = f"{s.get('icaoId')}_{s.get('validTimeFrom')}_{raw_text[:30]}"
-            
+        texto_completo = json.dumps(s).upper()
+        fir_detectada = next((fir for fir in FIR_ARGENTINA if fir in texto_completo), None)
+
+        if fir_detectada:
+            encontrados_ar += 1
+            raw_text = s.get("rawSigmet") or s.get("rawText") or str(s)
+            uid = f"{fir_detectada}_{s.get('validTimeFrom', '')}_{raw_text[:35]}"
+
             if uid not in enviados:
-                mensaje = f"🚨 <b>NUEVO SIGMET ARGENTINA ({fir_id})</b>\n\n<code>{raw_text}</code>"
+                print(f"Enviando nuevo SIGMET de {fir_detectada}...")
+                mensaje = f"🚨 <b>NUEVO SIGMET ARGENTINA ({fir_detectada})</b>\n\n<code>{raw_text}</code>"
                 enviar_telegram(mensaje)
                 nuevos_enviados.add(uid)
                 hubo_cambios = True
+            else:
+                print(f"SIGMET ya enviado previamente: {uid}")
+
+    print(f"Total SIGMETs de Argentina detectados: {encontrados_ar}")
 
     if hubo_cambios:
         guardar_enviados(nuevos_enviados)
