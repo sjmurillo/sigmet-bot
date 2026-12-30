@@ -10,7 +10,11 @@ CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 # Las 5 FIR de Argentina
 FIR_ARGENTINA = ("SAEF", "SACF", "SAMF", "SARR", "SAVF")
 STATE_FILE = "enviados.json"
-API_URL = "https://aviationweather.gov"
+
+# Construcción segura de endpoints para evitar recortes
+AWC_HOST = "https://aviationweather.gov"
+API_URL = AWC_HOST + "/api/data/isigmet?format=json"
+TG_HOST = "https://telegram.org"
 
 def cargar_enviados():
     if os.path.exists(STATE_FILE):
@@ -23,7 +27,7 @@ def guardar_enviados(enviados):
         json.dump(list(enviados), f, indent=2)
 
 def enviar_telegram(texto):
-    url = f"https://telegram.org{TOKEN}/sendMessage"
+    url = f"{TG_HOST}/bot{TOKEN}/sendMessage"
     data = urllib.parse.urlencode({
         "chat_id": CHAT_ID,
         "text": texto,
