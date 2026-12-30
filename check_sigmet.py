@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import urllib.request
 import urllib.parse
 
@@ -30,16 +31,24 @@ def enviar_telegram(texto):
         "text": texto,
         "parse_mode": "HTML"
     }).encode("utf-8")
-    req = urllib.request.Request(url, data=data)
-    with urllib.request.urlopen(req) as resp:
-        print("Respuesta Telegram:", resp.status)
+    
+    for intento in range(3):
+        try:
+            req = urllib.request.Request(url, data=data)
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                print("Enviado OK, status:", resp.status)
+                return True
+        except Exception as e:
+            print(f"Intento {intento + 1} fallido: {e}")
+            time.sleep(3)
+    return False
 
 def main():
     req = urllib.request.Request(
         API_URL,
         headers={"User-Agent": "SIGMET-Argentina-Monitor/1.0"}
     )
-    with urllib.request.urlopen(req) as response:
+    with urllib.request.urlopen(req, timeout=20) as response:
         if response.status == 204:
             print("HTTP 204: No hay SIGMETs activos.")
             return
@@ -50,35 +59,24 @@ def main():
         return
 
     sigmets = json.loads(contenido)
-    print(f"Total SIGMETs globales recibidos: {len(sigmets)}")
-
     enviados = cargar_enviados()
-    nuevos_enviados = set(enviados)
-    hubo_cambios = False
-    encontrados_ar = 0
 
     for s in sigmets:
         texto_completo = json.dumps(s).upper()
         fir_detectada = next((fir for fir in FIR_ARGENTINA if fir in texto_completo), None)
 
         if fir_detectada:
-            encontrados_ar += 1
             raw_text = s.get("rawSigmet") or s.get("rawText") or str(s)
             uid = f"{fir_detectada}_{s.get('validTimeFrom', '')}_{raw_text[:35]}"
 
             if uid not in enviados:
-                print(f"Enviando nuevo SIGMET de {fir_detectada}...")
+                print(f"Enviando SIGMET de {fir_detectada}...")
                 mensaje = f"🚨 <b>NUEVO SIGMET ARGENTINA ({fir_detectada})</b>\n\n<code>{raw_text}</code>"
-                enviar_telegram(mensaje)
-                nuevos_enviados.add(uid)
-                hubo_cambios = True
-            else:
-                print(f"SIGMET ya enviado previamente: {uid}")
-
-    print(f"Total SIGMETs de Argentina detectados: {encontrados_ar}")
-
-    if hubo_cambios:
-        guardar_enviados(nuevos_enviados)
+                
+                if enviar_telegram(mensaje):
+                    enviados.add(uid)
+                    guardar_enviados(enviados)
+                    time.sleep(1)
 
 if __name__ == "__main__":
     main()
