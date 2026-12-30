@@ -132,8 +132,7 @@ def armar_mensaje(s, fir_id):
         f"<b>Ends:</b> {ends}\n"
         f"{altitud_linea}\n"
         f"<b>Movement:</b> {movimiento}\n"
-        f"<b>Change:</b> {cambio}\n\n"
-        f"<code>{raw_text}</code>"
+        f"<b>Change:</b> {cambio}"
     )
     return mensaje
 
