@@ -107,8 +107,9 @@ def armar_mensaje(s, fir_id):
     # Movement
     dir_raw = str(s.get("dir") or "").upper()
     spd = s.get("spd")
-    if dir_raw in ("STNR", "STATIONARY") or spd == 0:
-        movimiento = "stationary"
+    if dir_raw in ("STNR", "STATIONARY", "-") or spd in (0, "0"):
+    movimiento = "stationary"
+
     elif dir_raw or spd:
         dir_texto = DIRECCIONES.get(dir_raw, dir_raw)
         movimiento = f"{dir_texto} {spd} kt".strip() if spd else dir_texto
